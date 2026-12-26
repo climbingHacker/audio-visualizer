@@ -80,3 +80,4 @@ function draw() { // define a function called 'draw'
     }
     requestAnimationFrame(draw);
 }
+audio.load();
