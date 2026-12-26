@@ -11,7 +11,7 @@ file.onchange = () => { // makes the function run whenever you upload a file
 };
 let audioCtx; // lets us interact with the browser's audio
 let analyzer; // the audio analyzer!
-let data; // frequency data
+let tmpdata; // frequency data
 audio.onplay = () => { // upon playing the song
     if (!audioCtx) { // make sure everything is only initialized once
         audioCtx = new AudioContext(); // if the browser-audio connection doesn't exist, create it!
@@ -23,8 +23,8 @@ audio.onplay = () => { // upon playing the song
         analyzer.connect(audioCtx.destination); // send to your speakers
 
         analyzer.fftSize = 8192; // scary fast fourier transform, the math that lets this happen
-        analyzer.smoothingTimeConstant = 0.1;
-        data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
+        analyzer.smoothingTimeConstant = 0.8;
+        tmpdata = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
 
         draw();
     }
@@ -32,17 +32,37 @@ audio.onplay = () => { // upon playing the song
     audioCtx.resume();
 };
 function draw() { // define a function called 'draw'
-    analyzer.getByteFrequencyData(data);
+    analyzer.getByteFrequencyData(tmpdata);
 
     ctx.clearRect(0, 0, canvas.width, canvas.height); // clear any other rectangles
 
-    const barWidth = canvas.width / data.length; // define a bar width
+    const barWidth = canvas.width / tmpdata.length; // define a bar width
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
-    const radius = 50;
-    const freqsWithAudio = Math.floor(data.length * 0.7); // most high freqs not populated in normal music ;)
-    for (let i = 0; i < freqsWithAudio; i++) { // loop through all frequencies in our data
-        const height = (data[i] / 255) * canvas.height/4;
+    const radius = 300;
+    const freqsWithAudio = Math.floor(tmpdata.length * 0.7); // most high freqs not populated in normal music ;)
+    data = tmpdata.slice(0, freqsWithAudio)
+    const lowpass = (array, passes = 1) => {
+        let result = [...array];
+
+        for (let p = 0; p < passes; p++) {
+            for (let i = 0; i < result.length; i++) {
+                if (i == 0) {
+                    result[i] = (result[result.length-1] + result[i] +  result[i + 1])/3;
+                    continue;
+                } else if (i == (result.length - 1)) {
+                    result[i] = (result[i-1] + result[i] +  result[0])/3;
+                    continue;
+                }
+                result[i] = (result[i - 1] + result[i] +  result[i + 1])/3;
+            }
+        }
+
+        return result;
+    };
+    data = lowpass(data, 10)
+    for (let i = 0; i < freqsWithAudio; i++) { // loop through selected frequencies in our data
+        const height = (data[i] / 255) * radius;
         ctx.fillStyle = `hsl(${i / freqsWithAudio * 360 + 5}, 80%, 60%)`;
         ctx.save();
         ctx.translate(centerX, centerY); // move pivot point to center
@@ -53,7 +73,7 @@ function draw() { // define a function called 'draw'
         -barWidth / 2, // Centers the bar's width on the angle line
         radius,        // Starts at the edge of the inner circle
         barWidth - 1,
-        height
+        -height
         ); // create one bar!
         
         ctx.restore();
