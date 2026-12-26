@@ -1,0 +1,9 @@
+body {
+    background-color: black;
+    color: white;
+}
+
+#canvas {
+    width: 90vh;
+    height: 90vh;
+}
